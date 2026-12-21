@@ -1,7 +1,7 @@
 // ZERO Sievert 1.5.0 Legacy VM | GMLoader ImportPostCSX
 // Run after any script that rebuilds scr_player_state_move.
 // Keyboard or mouse reload binding (action 7), vanilla ammo list (action 23).
-// Adjust the hold threshold in hr15_step. No other files required.
+// Adjust the hold thresholds in hr15_step. No other files required.
 var hrRoot = Data.Code.ByName("gml_GlobalScript_scr_player_state_move");
 if (hrRoot == null || Data.Code.ByName("gml_GlobalScript_hr15") != null)
     throw new InvalidOperationException("[HoldToSwitchAmmo] Expected an unpatched 1.5 VM movement script.");
@@ -61,13 +61,20 @@ function hr15_press() {
     return true;
 }
 
+function hr15_release_unchanged(_elapsed) {
+    hr15_cancel();
+    if (_elapsed > 250) return false;
+    return player_action_reload();
+}
+
 function hr15_step() {
     var _s = global.hr15_state;
     if (is_undefined(_s)) return player_action_change_ammo();
     _s.seen = current_time;
     var _held = global.kb_hold[7] && hr15_held();
     var _dir = mouse_wheel_up() - mouse_wheel_down();
-    var _open = _dir != 0 || current_time - _s.started >= 150;
+    var _elapsed = current_time - _s.started;
+    var _open = _dir != 0 || _elapsed >= 150;
     if (switching_weapon || reloading || _s.item != arma_now ||
         _s.slot != weapon_slot_now || shoot_input || !window_has_focus() ||
         state != scr_player_state_move || instance_exists(obj_radial_menu)) {
@@ -75,17 +82,13 @@ function hr15_step() {
         return false;
     }
     if (!_s.opened) {
-        if (!_open) {
-            if (!_held) {
-                hr15_cancel();
-                return player_action_reload();
-            }
-            return true;
-        }
-        if ((!_held && _dir == 0) || global.change_ammo_now) {
+        if (global.change_ammo_now) {
             hr15_cancel();
             return false;
         }
+        // Release can land on the first frame past the opening threshold.
+        if (!_held && _dir == 0) return hr15_release_unchanged(_elapsed);
+        if (!_open) return true;
         // Ask vanilla to build its inventory lists and current-type notice.
         // Vanilla closes the list after building it while moving. Clear stale
         // entries first so a rejected open cannot revive an earlier list.
@@ -120,10 +123,7 @@ function hr15_step() {
         if (_dir != 0) global.change_ammo_scelta = _next;
         return true;
     }
-    if (!_s.moved || _next == _s.initial) {
-        hr15_cancel();
-        return false;
-    }
+    if (!_s.moved || _next == _s.initial) return hr15_release_unchanged(_elapsed);
     // Vanilla reads this frame's wheel BEFORE forced confirmation. Pass
     // the pre-tick index so a release-frame tick is counted exactly once.
     global.change_ammo_scelta = _before;

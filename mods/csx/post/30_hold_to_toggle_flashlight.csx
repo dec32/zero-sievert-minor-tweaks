@@ -27,7 +27,7 @@ function lt15_step() {
             mods_api5_ui_input_locked() || instance_exists(obj_radial_menu) ||
             global.kb_pressed[8] || current_time - _s.seen > 500) {
             global.lt15_pending = undefined;
-        } else if (current_time - _s.started >= 150) {
+        } else if (current_time - _s.started >= 200) {
             global.lt15_pending = undefined;
             player_action_toggle_torch();
         } else if (!_held) {
